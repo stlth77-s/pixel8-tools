@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel 8 troubleshooter</title>
+<meta name="claude:search" content="An interactive troubleshooting app for the Google Pixel 8 phone. Pick a symptom, such as battery drain, charging, Wi-Fi, Bluetooth, camera, overheating, touch or USB driver problems, and follow guided steps marked fixed or not fixed until the issue is solved or escalated to repair. Includes the Pixel's built-in diagnostic tools, safe mode and recovery instructions, and copyable ADB commands. Like a phone help-desk wizard or decision tree.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--card:light-dark(#fff,#0c3242);--line:light-dark(#b8dce8,#1d4a5c);--soft:light-dark(#3d5f6c,#9cc3d1);--hot:#ff2e7e;--ok:light-dark(#0b7a4b,#4fd69a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:14px}html{scroll-padding-top:72px}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:28px 0 18px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:20px;align-items:center}
+h1{font-size:clamp(32px,6vw,50px)}
+.lede{color:var(--soft);max-width:60ch;margin:10px 0 0}
+.phone{width:100%;height:auto}
+#q{width:100%;margin-top:18px;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);font-size:16px;min-height:48px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chips button{border:2px solid var(--line);background:transparent;border-radius:999px;padding:8px 14px;min-height:44px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:560px){.top{grid-template-columns:minmax(0,1fr) 72px}}
+</style>
+<header class="wrap">
+  <div class="top">
+    <div>
+      <h1>Pixel 8 troubleshooter</h1>
+      <p class="lede">Pick what's wrong, then work down the steps. Mark each one fixed or not, and the app moves you to the next fix, ending at repair options if nothing works.</p>
+    </div>
+    <svg class="phone" viewBox="0 0 120 240" aria-hidden="true">
+      <rect x="6" y="4" width="108" height="232" rx="22" fill="#06222e"/>
+      <rect x="12" y="10" width="96" height="220" rx="17" fill="#ff2e7e"/>
+      <rect x="6" y="30" width="108" height="30" fill="#0c3242"/>
+      <circle cx="30" cy="45" r="9" fill="#dff1f7" stroke="#06222e" stroke-width="3"/>
+      <circle cx="54" cy="45" r="9" fill="#dff1f7" stroke="#06222e" stroke-width="3"/>
+      <circle cx="90" cy="45" r="4" fill="#dff1f7"/>
+      <path d="M44 120l14 14 22-28" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <input id="q" type="search" placeholder="Search symptoms, e.g. “won't charge” or “Bluetooth drops”" aria-label="Search symptoms">
+  <div class="chips" id="cats"></div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:22px;padding-bottom:30px}
+#list{display:flex;flex-direction:column;gap:6px}
+#list button{display:flex;justify-content:space-between;gap:10px;text-align:left;border:0;background:var(--card);border-radius:12px;padding:12px 14px;min-height:48px;border-left:5px solid transparent}
+#list button[aria-current=true]{border-left-color:var(--hot)}
+.tag{font-size:13px;color:var(--soft);white-space:nowrap}
+.done{color:var(--ok);font-weight:600}
+#guide{background:var(--card);border-radius:18px;padding:22px}
+#guide h2{font-size:clamp(26px,4vw,36px)}
+.meta{color:var(--soft);margin:6px 0 16px}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin-bottom:18px}
+.bar i{display:block;height:100%;background:var(--hot);transition:width .3s}
+ol.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.step{border:2px solid var(--line);border-radius:14px;padding:14px 16px}
+.step.cur{border-color:var(--hot)}
+.step.no{opacity:.6}
+.step.yes{border-color:var(--ok)}
+.step h3{font-size:19px;margin-bottom:6px}
+.step p{margin:6px 0}
+.path{display:inline-block;background:var(--bg);padding:2px 8px;border-radius:6px;font-size:14px;font-weight:600}
+.warn{border-left:4px solid var(--hot);padding-left:10px;color:var(--soft)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.acts button,.btn{border:0;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:600}
+.y{background:var(--ok);color:#fff}.n{background:var(--ink);color:var(--bg)}
+.ghost{background:transparent;border:2px solid var(--line)!important}
+.result{margin-top:16px;padding:16px;border-radius:14px;background:var(--bg)}
+.result h3{font-size:22px;margin-bottom:6px}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}#list{flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}#list button{flex:none;width:230px;scroll-snap-align:start}}
+</style>
+<main class="wrap">
+  <nav id="list" aria-label="Symptoms"></nav>
+  <section id="guide" aria-live="polite"></section>
+</main>
+
+<style>
+.band{background:var(--ink);color:var(--bg);padding:34px 0}
+.band h2{font-size:clamp(26px,4vw,38px);margin-bottom:6px}
+.band .sub{opacity:.8;margin:0 0 18px;max-width:65ch}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.tool{border:2px solid color-mix(in srgb,var(--bg) 25%,transparent);border-radius:14px;padding:16px}
+.tool h3{font-size:19px;margin-bottom:6px;color:var(--hot)}
+.tool p{margin:4px 0;font-size:15px}
+.tool code{background:color-mix(in srgb,var(--bg) 15%,transparent);padding:1px 6px;border-radius:5px}
+</style>
+<section class="band">
+  <div class="wrap">
+    <h2>Built-in tools worth knowing</h2>
+    <p class="sub">The Pixel 8 has its own diagnostics. Run these before assuming a part has failed. Menu names can shift slightly between Android releases; searching Settings for the bold word usually finds it.</p>
+    <div class="tools" id="tools"></div>
+  </div>
+</section>
+
+<style>
+.adb{padding:34px 0 50px}
+.adb h2{font-size:clamp(26px,4vw,38px);margin-bottom:6px}
+.adb .sub{color:var(--soft);max-width:65ch;margin:0 0 18px}
+.cmds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px}
+.cmd{background:var(--card);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.cmd code{font-weight:600}
+.cmd span{grid-column:1;color:var(--soft);font-size:14px}
+.cmd button{grid-row:1/3;grid-column:2;border:2px solid var(--line);background:transparent;border-radius:9px;min-height:44px;padding:0 12px}
+footer{color:var(--soft);font-size:14px;padding:0 0 30px}
+</style>
+<section class="adb">
+  <div class="wrap">
+    <h2>ADB & fastboot from a computer</h2>
+    <p class="sub">For driver and deep software issues. Turn on <b>Developer options</b> (Settings › About phone › tap Build number 7 times), then <b>USB debugging</b>. On Windows, install Google's USB Driver so the PC recognises the phone; on Mac and Linux, the Android platform-tools are enough.</p>
+    <div class="cmds" id="cmds"></div>
+  </div>
+</section>
+<footer class="wrap">Your progress is kept in this browser only. Steps are general guidance for the Pixel 8; for physical damage or anything under warranty, contact Google or an authorised repair shop before opening the phone.</footer>
+
+<script>
+{
+const CATS=[["all","All"],["hw","Hardware"],["sw","Software"],["drv","Drivers & firmware"]];
+
+const ISSUES=[
+{id:"battery-drain",t:"Battery drains fast",c:"sw",d:"Battery drops much faster than it used to, or runs down overnight.",s:[
+["Find the culprit app","Open <span class='path'>Settings › Battery › Battery usage</span>. Look for any app using a large share, especially in the background. Tap it and set <b>Restricted</b>."],
+["Restart and update","Restart the phone, then install pending updates in <span class='path'>Settings › System › Software updates</span>, including the Google Play system update. Pixel battery bugs are often fixed in monthly patches."],
+["Check signal-hunting","Weak cellular signal drains the modem hard. If you're often in poor coverage, turn on <b>Wi-Fi calling</b> and use Wi-Fi where you can. Try airplane mode overnight to compare."],
+["Turn on Adaptive Battery and dark theme","<span class='path'>Settings › Battery › Battery Saver / Adaptive preferences</span>. Lower <b>screen timeout</b> and turn off <b>Smooth Display</b> (Settings › Display) to cap refresh at 60 Hz."],
+["Test in safe mode","Safe mode disables third-party apps. Hold <b>Power + Volume up</b>, then touch and hold <b>Power off</b> until “Reboot to safe mode” appears. If drain stops, an installed app is the cause; uninstall recent ones one at a time."],
+["Run battery diagnostics","Search Settings for <b>Battery diagnostics</b> (Pixel Troubleshooting) and run it. On recent Android releases, <b>Battery health</b> also shows capacity. A worn battery is a hardware fix."]],
+end:"Battery replacement through Google or an authorised repair partner. Turn on <b>Repair mode</b> first so your data stays private."},
+
+{id:"charging",t:"Won't charge or charges slowly",c:"hw",d:"No charging, intermittent charging, or “charging slowly” warnings.",s:[
+["Try a known-good cable and charger","Use a USB-C Power Delivery charger (Pixel 8 supports up to 27 W wired) and a different cable. Cheap cables often limit speed."],
+["Clean the USB-C port","Power off. Look inside the port with a light. Gently remove lint with a wooden toothpick or plastic pick. Never use metal or liquid.",1],
+["Check for heat or moisture warnings","If the phone shows a liquid or temperature alert, let it dry or cool completely before charging again."],
+["Check charging settings","<span class='path'>Settings › Battery › Charging optimization</span>. Adaptive Charging or an 80% limit can look like a fault. Turn it off to test."],
+["Try wireless charging","If Qi wireless charging works but cable doesn't, the USB-C port is likely damaged. If neither works, it may be the battery or charging circuit."],
+["Run diagnostics","Dial <b>*#*#7287#*#*</b> to open Pixel diagnostics, if available on your build, and run the charging and battery tests."]],
+end:"USB-C port or battery repair. Book with Google Store support or a Google-authorised repair partner."},
+
+{id:"overheating",t:"Overheats or gets hot",c:"hw",d:"Phone feels hot, throttles, or shows a temperature warning.",s:[
+["Remove the case and stop heavy tasks","Close games, navigation, camera and video calls. Take off thick cases while charging."],
+["Avoid charging during heavy use","Fast charging plus gaming is the most common cause of heat on Tensor G3. Let it charge idle."],
+["Check for runaway apps","<span class='path'>Settings › Battery › Battery usage</span>. An app with high background use keeps the CPU busy and hot."],
+["Update the system","Thermal management is tuned in system updates. Install everything in <span class='path'>Settings › System › Software updates</span>."],
+["Test in safe mode","If it stays cool in safe mode, a third-party app is responsible."]],
+end:"Persistent heat when idle can mean a failing battery. Stop using it if the back bulges or smells, and contact Google support.",danger:"If the phone is swelling, very hot to touch or smells of burning, power it off, unplug it and keep it away from anything flammable."},
+
+{id:"wifi",t:"Wi-Fi won't connect or drops",c:"drv",d:"Can't join networks, keeps disconnecting, or slow Wi-Fi.",s:[
+["Toggle Wi-Fi and forget the network","Turn Wi-Fi off and on. Then tap the network › <b>Forget</b>, and rejoin with the password."],
+["Restart the router and phone","Many drops are router-side. Power-cycle the router for 30 seconds."],
+["Change privacy MAC setting","On the network's details, set <b>Privacy</b> to “Use device MAC” if your router filters MAC addresses."],
+["Update firmware","Wi-Fi drivers ship inside Pixel system updates. Install all updates, including <b>Google Play system update</b> in <span class='path'>Settings › Security & privacy › System & updates</span>."],
+["Reset network settings","<span class='path'>Settings › System › Reset options › Reset mobile network settings</span> and <b>Reset Bluetooth & Wi-Fi</b>. This erases saved networks and pairings, not your data."],
+["Test another network","If other networks work fine, the issue is your router (try switching between 2.4 and 5 GHz, or turning off WPA3). If none work, the Wi-Fi hardware may be faulty."]],
+end:"If Wi-Fi fails on every network after a reset, reflash with Android Flash Tool, then escalate to repair."},
+
+{id:"bluetooth",t:"Bluetooth pairing or audio drops",c:"drv",d:"Headphones or car won't pair, stutter, or disconnect.",s:[
+["Forget and re-pair","<span class='path'>Settings › Connected devices</span>, tap the gear by the device › <b>Forget</b>. Also remove the phone from the car or headphones, then pair fresh."],
+["Clear Bluetooth app cache","<span class='path'>Settings › Apps › See all apps</span> › menu › <b>Show system</b> › Bluetooth › Storage › <b>Clear cache</b>."],
+["Change codec","In <b>Developer options</b>, try a different <b>Bluetooth audio codec</b> (SBC or AAC is most compatible), or a different <b>AVRCP version</b> for cars."],
+["Try disabling hardware offload","Developer options › <b>Disable Bluetooth A2DP hardware offload</b>, then restart. This helps with some stutter issues."],
+["Reset Bluetooth & Wi-Fi","<span class='path'>Settings › System › Reset options › Reset Bluetooth & Wi-Fi</span>."],
+["Update phone and accessory","Install Pixel updates and the headphone or car firmware from the maker's app."]],
+end:"If no device pairs at all after a reset and update, reflash the system image, then contact support."},
+
+{id:"cellular",t:"No signal, calls or mobile data",c:"drv",d:"“No service”, dropped calls, or mobile data not working.",s:[
+["Toggle airplane mode","On for 15 seconds, then off. Forces the modem to re-register."],
+["Check the SIM or eSIM","Remove and reseat a physical SIM. For eSIM, check <span class='path'>Settings › Network & internet › SIMs</span> and make sure it's turned on."],
+["Check APN and network type","In SIMs settings, confirm <b>Mobile data</b> is on and <b>Preferred network type</b> is 5G or 4G. Ask your carrier for the right APN if data fails."],
+["Check modem firmware","<span class='path'>Settings › About phone › Android version › Baseband version</span>. If it shows “unknown”, the modem firmware has a problem. Install all updates."],
+["Reset mobile network settings","<span class='path'>Settings › System › Reset options › Reset mobile network settings</span>."],
+["Ask the carrier","Check for outages, account issues, or whether your line needs reprovisioning."]],
+end:"A blank baseband after updates usually needs a full reflash or modem repair. Contact Google support."},
+
+{id:"screen-touch",t:"Touchscreen unresponsive or ghost touches",c:"hw",d:"Parts of the screen don't respond, or taps register by themselves.",s:[
+["Remove the screen protector and clean","Thick or cracked protectors and moisture cause phantom touches. Clean with a dry microfibre cloth."],
+["Turn on Screen protector mode","<span class='path'>Settings › Display › Increase touch sensitivity</span> if you use a protector."],
+["Test the touch layer","Developer options › turn on <b>Pointer location</b>, then drag across the whole screen. Gaps in the trace show dead zones."],
+["Restart in safe mode","Rule out an app drawing overlays or reacting to touches."],
+["Run the display test","Dial <b>*#*#7287#*#*</b> for Pixel diagnostics and run the touch and display tests, if available."]],
+end:"Dead zones or cracks mean screen replacement. Use Repair mode before handing the phone over."},
+
+{id:"display",t:"Display flicker, lines or green tint",c:"hw",d:"Flickering at low brightness, lines, burn-in, or a colour cast.",s:[
+["Change refresh rate","Turn <b>Smooth Display</b> off in <span class='path'>Settings › Display</span>. Low-brightness flicker on OLED often changes with refresh rate."],
+["Check display mode and Night Light","<span class='path'>Settings › Display › Colors</span> (Natural vs Adaptive) and make sure Night Light or Extra dim aren't on."],
+["Take a screenshot","If the line or tint shows up in a screenshot, it's software. If not, it's the panel."],
+["Update the system","Display driver fixes come with Pixel updates."]],
+end:"Lines not in screenshots point to a panel or connector fault. Book a screen repair."},
+
+{id:"camera",t:"Camera crashes, black screen or blurry",c:"sw",d:"Camera app closes, shows black, or photos won't focus.",s:[
+["Clean the lenses","Wipe the camera bar and lenses. Smudges cause haze and focus hunting."],
+["Force stop and clear cache","<span class='path'>Settings › Apps › Camera</span> › Force stop, then Storage › <b>Clear cache</b>."],
+["Check other camera apps","If another app also shows black, close any app that might be holding the camera (video calls, flashlight, QR scanners)."],
+["Update Pixel Camera","Update in Play Store, and install system updates."],
+["Test in safe mode","Open the camera in safe mode. If it works, a third-party app is interfering."],
+["Clear storage","Camera app › Storage › <b>Clear storage</b>. This resets camera settings only."]],
+end:"If the camera is black in safe mode with a clean install, the camera module needs repair."},
+
+{id:"audio",t:"Speaker, mic or call audio problems",c:"hw",d:"Muffled speaker, no sound, or people can't hear you.",s:[
+["Clean the grilles","Gently brush the bottom speaker, top earpiece and mic holes with a soft dry brush."],
+["Check output routing","Make sure no Bluetooth device is connected and Do Not Disturb isn't on."],
+["Record a voice memo","Use Recorder to test each mic. Play it back on the speaker."],
+["Check app permissions","<span class='path'>Settings › Security & privacy › Privacy › Permission manager › Microphone</span>. Also check the microphone access toggle in Quick Settings."],
+["Run audio diagnostics","Dial <b>*#*#7287#*#*</b> and run speaker and microphone tests if available."]],
+end:"If tests fail with clean grilles, the speaker or mic needs replacement."},
+
+{id:"fingerprint-face",t:"Fingerprint or Face Unlock failing",c:"hw",d:"Unlock is slow, fails often, or the sensor isn't detected.",s:[
+["Clean finger and screen","Dry fingers and a clean screen matter for the optical in-display sensor."],
+["Re-enrol","<span class='path'>Settings › Security & privacy › Device unlock › Fingerprint Unlock</span>. Delete and add your prints again; add the same finger twice for better accuracy."],
+["Check the screen protector","Use one certified for in-display fingerprint sensors, and turn on Increase touch sensitivity."],
+["Redo Face Unlock in good light","Delete the face model and set it up again in even lighting, without glasses if possible."],
+["Update the system","Biometric firmware is in system updates."]],
+end:"If the sensor shows “hardware unavailable” after updates, it needs repair."},
+
+{id:"slow-crash",t:"Slow, lagging or apps crashing",c:"sw",d:"Stutters, freezes, random reboots, or apps closing.",s:[
+["Restart","Clears memory and stuck processes."],
+["Free up storage","Keep at least 10–15% free. <span class='path'>Settings › Storage</span> › Free up space."],
+["Update apps and system","Play Store › Manage apps & device › Update all, then system updates."],
+["Clear the crashing app's cache","<span class='path'>Settings › Apps</span> › the app › Storage › Clear cache. Then try Clear storage (logs you out of that app)."],
+["Reset app preferences","<span class='path'>Settings › System › Reset options › Reset app preferences</span>. Restores disabled apps and default permissions; no data loss."],
+["Safe mode test","If it's smooth in safe mode, uninstall recently added apps one by one."],
+["Factory reset","Back up first, then <span class='path'>Settings › System › Reset options › Erase all data</span>.",1]],
+end:"Random reboots even after a factory reset suggest a hardware fault. Reflash with Android Flash Tool to be sure, then contact support."},
+
+{id:"update-fail",t:"Update fails or stuck at boot",c:"drv",d:"System update won't install, or the phone is stuck on the G logo.",s:[
+["Charge and free space","Updates need about 50% battery and a few GB free."],
+["Retry the update","<span class='path'>Settings › System › Software updates</span> › check again. Restart first."],
+["Force restart","If frozen, hold <b>Power + Volume up</b> for about 30 seconds until it reboots."],
+["Boot to recovery","Power off. Hold <b>Power + Volume down</b> for fastboot mode, use the volume keys to pick <b>Recovery mode</b>, press Power. At “No command”, hold Power and tap Volume up once. From here you can Apply update from ADB or Factory reset."],
+["Reflash with Android Flash Tool","On a computer with Chrome, open flash.android.com, connect the phone and install the latest factory image. Choose to keep data if offered; wiping may be required.",1]],
+end:"If flashing fails or the phone won't enter fastboot, contact Google support for repair or replacement."},
+
+{id:"usb-pc",t:"Computer doesn't see the phone (USB / drivers)",c:"drv",d:"No file transfer, ADB says “no devices”, or Windows shows an unknown device.",s:[
+["Use a data cable and unlock the phone","Many cables are charge-only. Unlock the screen after plugging in."],
+["Pick File transfer mode","Pull down the notification “Charging this device via USB”, tap it, and choose <b>File transfer</b>. Set the default in Developer options › <b>Default USB configuration</b>."],
+["Install the PC driver","On Windows, install the <b>Google USB Driver</b> (from Android Studio's SDK Manager or Google's developer site). In Device Manager, update the unknown device to “Android ADB Interface”. Mac needs Android File Transfer or a tool like OpenMTP for files."],
+["Authorise USB debugging","For ADB: turn on USB debugging, reconnect, and accept the RSA fingerprint prompt. If it never appears, tap <b>Revoke USB debugging authorizations</b> and reconnect."],
+["Try another port and computer","Use a rear USB port or a different PC to separate a PC driver problem from a phone port problem."]],
+end:"If no computer detects it with several data cables, the USB-C port is likely damaged."},
+
+{id:"sensors",t:"Screen stays on in calls, auto-rotate or GPS wrong",c:"hw",d:"Proximity, rotation, compass or location sensors misbehave.",s:[
+["Check the toggles","Auto-rotate in Quick Settings, Location in <span class='path'>Settings › Location</span>, and <b>Sensors off</b> isn't enabled in developer tiles."],
+["Clean the top of the screen","The proximity sensor sits under the display near the top; protectors can block it."],
+["Recalibrate location","Turn on <b>Google Location Accuracy</b> and move the phone in a figure-eight in Maps to calibrate the compass."],
+["Run sensor tests","Dial <b>*#*#7287#*#*</b> and test the sensors if your build supports it."]],
+end:"Failed sensor tests point to a hardware repair."}
+];
+
+const TOOLS=[
+["Pixel diagnostics","Open the Phone app and dial <code>*#*#7287#*#*</code>. On supported builds this opens Google's diagnostic app with tests for display, touch, speakers, mics, sensors and charging."],
+["Battery diagnostics","Search Settings for <b>Battery diagnostics</b>. Pixel Troubleshooting checks what's draining the battery and whether the battery itself is healthy."],
+["Safe mode","Hold <b>Power + Volume up</b>, then touch and hold <b>Power off</b> › OK. Only built-in apps run, so a problem that disappears is caused by an installed app. Restart to exit."],
+["Repair mode","<span>Settings › System › Repair mode</span>. Locks away your personal data before you hand the phone to a technician, without wiping it."],
+["Recovery & fastboot","Power off, hold <b>Power + Volume down</b>. Fastboot mode shows hardware info; Recovery offers factory reset and sideloading updates. Pixels have no cache partition to wipe."],
+["Android Flash Tool","flash.android.com in Chrome on a computer. Reinstalls the official firmware, including all drivers and the modem, which fixes most corrupted-system problems."],
+["Reset options","<span>Settings › System › Reset options</span>: reset network, reset app preferences, or erase everything. Try them in that order."],
+["About drivers on a phone","Pixel drivers (GPU, Wi-Fi, modem, camera) can't be installed separately. They arrive in monthly system updates and Google Play system updates, so updating or reflashing is the driver fix."]
+];
+
+const CMDS=[
+["adb devices","Confirms the computer sees the phone"],
+["adb shell dumpsys battery","Battery level, temperature, voltage, charger status"],
+["adb shell dumpsys batterystats --charged","Detailed drain stats since last full charge"],
+["adb logcat *:E","Live stream of error messages while you reproduce a crash"],
+["adb bugreport bugreport.zip","Full diagnostic report to share with support"],
+["adb shell getprop ro.build.fingerprint","Exact build installed"],
+["adb shell getprop gsm.version.baseband","Modem firmware version"],
+["adb shell pm list packages -3","Lists third-party apps (useful after a safe-mode test)"],
+["adb reboot recovery","Reboots straight into recovery"],
+["adb reboot bootloader","Reboots to fastboot mode"],
+["fastboot devices","Checks the phone is seen in fastboot mode"],
+["fastboot getvar all","Bootloader, slot and hardware info"]
+];
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KEY="pixel8-ts-v1";
+let st={cat:"all",q:"",cur:ISSUES[0].id,prog:{}};
+try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
+const h=window.claude?.hot;
+
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({cat:st.cat,cur:st.cur,prog:st.prog}))}catch(e){}};
+const $=id=>document.getElementById(id);
+const catName=c=>CATS.find(x=>x[0]===c)[1];
+
+function status(id){
+  const p=st.prog[id];if(!p)return "";
+  if(p.fixed!=null)return "<span class='done'>Fixed</span>";
+  if(p.marks&&p.marks.length)return p.marks.length+"/"+ISSUES.find(i=>i.id===id).s.length;
+  return "";
+}
+
+function drawCats(){
+  $("cats").innerHTML=CATS.map(([k,v])=>`<button data-cat="${k}" aria-pressed="${st.cat===k}">${v}</button>`).join("");
+}
+
+function filtered(){
+  const q=st.q.trim().toLowerCase();
+  return ISSUES.filter(i=>(st.cat==="all"||i.c===st.cat)&&(!q||(i.t+" "+i.d+" "+i.s.map(s=>s.join(" ")).join(" ")).toLowerCase().includes(q)));
+}
+
+function drawList(){
+  const f=filtered();
+  $("list").innerHTML=f.length?f.map(i=>`<button data-id="${i.id}" aria-current="${i.id===st.cur}"><span>${esc(i.t)}</span><span class="tag">${status(i.id)||catName(i.c)}</span></button>`).join(""):"<p>No matching symptoms. Try fewer words.</p>";
+}
+
+function drawGuide(){
+  const i=ISSUES.find(x=>x.id===st.cur)||ISSUES[0];
+  const p=st.prog[i.id]||{marks:[]};
+  const marks=p.marks||[];
+  const n=i.s.length,curIdx=p.fixed!=null?-1:marks.length;
+  const pct=p.fixed!=null?100:Math.round(marks.length/n*100);
+  let html=`<h2>${esc(i.t)}</h2><p class="meta">${catName(i.c)} · ${esc(i.d)}</p>`;
+  if(i.danger)html+=`<p class="warn"><b>Safety first:</b> ${i.danger}</p>`;
+  html+=`<div class="bar"><i style="width:${pct}%"></i></div><ol class="steps">`;
+  i.s.forEach(([title,body,risky],k)=>{
+    const cls=k<marks.length?"no":(k===p.fixed?"yes":(k===curIdx?"cur":""));
+    html+=`<li class="step ${cls}"><h3>${k+1}. ${title}</h3><p>${body}</p>`;
+    if(risky)html+=`<p class="warn">${title.includes("Factory")||title.includes("Reflash")?"Back up photos and data first. This can erase the phone.":"Be gentle; damaging the port pins makes things worse."}</p>`;
+    if(k===curIdx)html+=`<div class="acts"><button class="y" data-act="yes">That fixed it</button><button class="n" data-act="no">Didn't help, next step</button></div>`;
+    if(k===p.fixed)html+=`<p class="done">This step fixed it.</p>`;
+    html+="</li>";
+  });
+  html+="</ol>";
+  if(p.fixed!=null)html+=`<div class="result"><h3>Sorted</h3><p>Glad that worked. If it comes back, start again from the top; a system update may also help long term.</p><div class="acts"><button class="btn ghost" data-act="reset">Start over</button></div></div>`;
+  else if(marks.length>=n)html+=`<div class="result"><h3>Time for repair</h3><p>${i.end}</p><p>Google Pixel support: support.google.com/pixelphone · Check warranty and book repairs from the Google Store app or website.</p><div class="acts"><button class="btn ghost" data-act="reset">Start over</button></div></div>`;
+  else if(marks.length)html+=`<div class="acts"><button class="btn ghost" data-act="back">Undo last step</button><button class="btn ghost" data-act="reset">Start over</button></div>`;
+  $("guide").innerHTML=html;
+}
+
+function draw(){drawCats();drawList();drawGuide();save();h?.snapshot(()=>({cat:st.cat,cur:st.cur,prog:st.prog,q:st.q}))}
+
+function pick(id){if(ISSUES.some(i=>i.id===id)){st.cur=id;draw();if(location.hash!=="#"+id)history.replaceState(null,"","#"+id)}}
+
+$("cats").addEventListener("click",e=>{const b=e.target.closest("button");if(b){st.cat=b.dataset.cat;const f=filtered();if(f.length&&!f.some(i=>i.id===st.cur))st.cur=f[0].id;draw()}});
+$("list").addEventListener("click",e=>{const b=e.target.closest("button");if(b){pick(b.dataset.id);if(innerWidth<820)$("guide").scrollIntoView({behavior:"smooth",block:"start"})}});
+$("q").addEventListener("input",e=>{st.q=e.target.value;const f=filtered();if(f.length&&!f.some(i=>i.id===st.cur))st.cur=f[0].id;drawList();drawGuide()});
+$("guide").addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]");if(!b)return;
+  const id=st.cur,p=st.prog[id]||(st.prog[id]={marks:[]});p.marks=p.marks||[];
+  const a=b.dataset.act;
+  if(a==="yes")p.fixed=p.marks.length;
+  if(a==="no")p.marks.push(1);
+  if(a==="back"){p.marks.pop();delete p.fixed}
+  if(a==="reset")st.prog[id]={marks:[]};
+  draw();
+});
+
+$("tools").innerHTML=TOOLS.map(([t,d])=>`<div class="tool"><h3>${t}</h3><p>${d}</p></div>`).join("");
+$("cmds").innerHTML=CMDS.map(([c,d],k)=>`<div class="cmd"><code>${esc(c)}</code><span>${esc(d)}</span><button data-k="${k}" aria-label="Copy ${esc(c)}">Copy</button></div>`).join("");
+$("cmds").addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  try{await navigator.clipboard.writeText(CMDS[b.dataset.k][0]);b.textContent="Copied"}catch(err){b.textContent="Select text"}
+  setTimeout(()=>b.textContent="Copy",1500);
+});
+
+addEventListener("hashchange",()=>pick(location.hash.slice(1)));
+addEventListener("claude:export",e=>e.detail.setRows("#list",ISSUES.map(i=>({Symptom:i.t,Type:catName(i.c),Steps:i.s.map((s,k)=>(k+1)+". "+s[0]).join("; "),"If nothing works":i.end.replace(/<[^>]+>/g,"")}))));
+
+function start(d){
+  if(d&&d.prog){Object.assign(st,d);$("q").value=st.q||""}
+  const hid=location.hash.slice(1);if(ISSUES.some(i=>i.id===hid))st.cur=hid;
+  draw();
+}
+h?.ready?h.ready(start):start(h?.data??{});
+}
+</script>
+</body>
+</html>
